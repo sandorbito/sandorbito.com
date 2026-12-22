@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="hu"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>STOCK TUNEL</title><style>
+*{box-sizing:border-box}body{margin:0;font-family:Arial,sans-serif;background:#edf0f4;color:#202b3c}
+header{background:linear-gradient(135deg,#fff,#dce2e9);padding:28px 18px;text-align:center;border-bottom:1px solid #cbd2dc;position:relative}
+h1{margin:0;font-size:32px;letter-spacing:3px;color:#17243a}header p{color:#68758a}.lang{position:absolute;right:16px;top:16px;width:auto;padding:8px 12px}
+.container{max-width:1000px;margin:auto;padding:20px}.card{background:#fff;padding:20px;border-radius:16px;margin-bottom:16px;box-shadow:0 4px 15px #17243a12}
+input,button,select{width:100%;padding:13px;margin-top:9px;border-radius:9px;border:1px solid #cbd2dc;font-size:16px}
+button{background:#243b5a;color:#fff;border:none;cursor:pointer}button:hover{background:#36577f}.market{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
+.price{font-size:23px;font-weight:bold;margin-top:8px}.green{color:#15945c}.red{color:#d34242}.muted{color:#778398;font-size:13px}.hidden{display:none}h2{margin-top:0}
+footer{text-align:center;padding:25px;color:#778398;font-size:12px}img.news{max-width:100%;border-radius:12px;margin-top:10px}canvas{width:100%;height:42px;margin-top:8px}
+</style></head><body>
+<header><button class="lang" id="langBtn">EN</button><h1>STOCK TUNEL</h1><p>Global Financial Market Dashboard</p></header>
+<div class="container">
+<div class="card"><h2 data-i="searchTitle">Piaci kereső</h2><input id="search" placeholder="Bitcoin, Gold, EUR, Gas..."><button id="refresh" data-i="refresh">Frissítés</button><p class="muted" id="updated"></p></div>
+<h2 data-i="markets">Piacok</h2><div class="market" id="markets"></div>
+<div class="card"><h2 data-i="management">Vezetőség</h2><p data-i="safe">Biztonságos bemutató változat: valódi e-mail, jelszó és belépési kód nincs benne.</p>
+<select id="role"><option value="" data-i="choose">Válassz szerepkört</option><option>Branch Manager</option><option>Management</option></select>
+<button id="enter" data-i="enter">Belépés bemutató módban</button><p id="message"></p></div>
+<div id="manager" class="card hidden"><h2 id="welcome"></h2><p id="permissions"></p><button id="logout" data-i="logout">Kilépés</button></div>
+<div id="news" class="card"><h2 data-i="latest">Legfrissebb hírek</h2><div id="newsList"></div></div>
+<div id="newsEditor" class="card hidden"><h2 data-i="create">Hír létrehozása</h2><input id="newsTitle"><input id="newsText"><input id="newsImage" type="file" accept="image/*"><button id="publish" data-i="publish">Hír közzététele</button></div>
+</div><footer>STOCK TUNEL © 2026 | <span data-i="demoPlatform">Bemutató platform</span><br><span data-i="note">Ahol élő ár nem érhető el, jelölt bemutató adat jelenik meg.</span></footer>
+<script>
+const T={hu:{searchTitle:"Piaci kereső",refresh:"Frissítés",markets:"Piacok",management:"Vezetőség",safe:"Biztonságos bemutató változat: valódi e-mail, jelszó és belépési kód nincs benne.",choose:"Válassz szerepkört",enter:"Belépés bemutató módban",logout:"Kilépés",latest:"Legfrissebb hírek",create:"Hír létrehozása",publish:"Hír közzététele",demoPlatform:"Bemutató platform",note:"Ahol élő ár nem érhető el, jelölt bemutató adat jelenik meg.",live:"Élő adat",demo:"Bemutató adat",noNews:"Még nincs közzétett hír.",del:"Törlés",updated:"Frissítve",chooseMsg:"Válassz szerepkört.",full:"Teljes hozzáférés. Hírt publikálhatsz és törölhetsz.",view:"Vezetőségi hozzáférés. A híreket megtekintheted.",title:"Hír címe",text:"Hír szövege"},
+en:{searchTitle:"Market Search",refresh:"Refresh",markets:"Markets",management:"Management",safe:"Safe demonstration version: no real email, password or access code is included.",choose:"Choose a role",enter:"Enter demonstration mode",logout:"Log out",latest:"Latest News",create:"Create News",publish:"Publish News",demoPlatform:"Demonstration platform",note:"Where a live price is unavailable, labelled demonstration data is shown.",live:"Live data",demo:"Demonstration data",noNews:"No news published yet.",del:"Delete",updated:"Updated",chooseMsg:"Choose a role.",full:"Full access. You can publish and delete news.",view:"Management access. You can view the news.",title:"News title",text:"News text"}};
+let lang="hu";
+const assets=[
+{id:"EURHUF",name:"EUR / HUF",fallback:389.50,dec:2},{id:"EURUSD",name:"EUR / USD",fallback:1.17,dec:4},
+{id:"EURJPY",name:"EUR / JPY",fallback:183.20,dec:2},{id:"EURGBP",name:"EUR / GBP",fallback:0.87,dec:4},
+{id:"DJI",name:"Dow Jones",fallback:48200,dec:0,stooq:"^dji"},{id:"SBUX",name:"Starbucks",fallback:88.50,dec:2,stooq:"sbux.us"},
+{id:"BTC",name:"Bitcoin",fallback:89500,dec:0},{id:"NATGAS",name:"Natural Gas",fallback:3.85,dec:2,stooq:"ng.f"},
+{id:"GOLD",name:"Gold",fallback:4350,dec:2,stooq:"gc.f"},{id:"SILVER",name:"Silver",fallback:68.20,dec:2,stooq:"si.f"}];
+let data=assets.map(a=>({...a,price:a.fallback,change:null,history:[a.fallback],live:false}));
+function fmt(a){return a.price.toLocaleString(lang==="hu"?"hu-HU":"en-US",{minimumFractionDigits:a.dec,maximumFractionDigits:a.dec});}
+function render(){const f=document.getElementById("search").value.toLowerCase();const box=document.getElementById("markets");box.innerHTML="";
+data.filter(a=>(a.name+" "+a.id).toLowerCase().includes(f)).forEach(a=>{const d=document.createElement("div");d.className="card";
+const b=document.createElement("b");b.textContent=a.name;const p=document.createElement("div");p.className="price";p.textContent=fmt(a);
+const c=document.createElement("div");c.className=a.change==null?"muted":(a.change>=0?"green":"red");
+c.textContent=(a.change==null?"":(a.change>=0?"▲ +":"▼ ")+a.change.toFixed(2)+"% · ")+(a.live?T[lang].live:T[lang].demo);
+const cv=document.createElement("canvas");cv.width=260;cv.height=42;d.append(b,p,c,cv);box.appendChild(d);draw(cv,a.history);});}
+function draw(cv,h){const x=cv.getContext("2d");if(!h||h.length<2)h=[h?.[0]||0,h?.[0]||0];const min=Math.min(...h),max=Math.max(...h),r=(max-min)||1;
+x.strokeStyle="#36577f";x.lineWidth=2;x.beginPath();h.forEach((v,i)=>{const px=i/(h.length-1)*254+3,py=38-(v-min)/r*34;i?x.lineTo(px,py):x.moveTo(px,py);});x.stroke();}
+async function refresh(){document.getElementById("updated").textContent="…";
+try{const r=await fetch("https://api.frankfurter.app/latest?from=EUR&to=HUF,USD,JPY,GBP");const j=await r.json();
+[["EURHUF","HUF"],["EURUSD","USD"],["EURJPY","JPY"],["EURGBP","GBP"]].forEach(([id,k])=>{const a=data.find(x=>x.id===id);if(j.rates?.[k]){a.change=(j.rates[k]/a.price-1)*100;a.price=j.rates[k];a.history=[...a.history.slice(-20),a.price];a.live=true;}});}catch(e){}
+try{const r=await fetch("https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=usd&include_24hr_change=true");const j=await r.json();const a=data.find(x=>x.id==="BTC");
+if(j.bitcoin?.usd){a.price=j.bitcoin.usd;a.change=j.bitcoin.usd_24h_change??null;a.history=[...a.history.slice(-20),a.price];a.live=true;}}catch(e){}
+for(const a of data.filter(x=>x.stooq)){try{const r=await fetch("https://stooq.com/q/l/?s="+encodeURIComponent(a.stooq)+"&f=sd2t2ohlcv&h&e=csv");const t=await r.text();const lines=t.trim().split(/\n/);const cols=lines[1]?.split(",");const open=parseFloat(cols?.[3]),close=parseFloat(cols?.[6]);
+if(close>0){a.price=close;a.change=open>0?(close/open-1)*100:null;a.history=[...a.history.slice(-20),close];a.live=true;}}catch(e){}}
+document.getElementById("updated").textContent=T[lang].updated+": "+new Date().toLocaleTimeString(lang==="hu"?"hu-HU":"en-US");render();}
+function setLang(l){lang=l;document.documentElement.lang=l;document.getElementById("langBtn").textContent=l==="hu"?"EN":"HU";
+document.querySelectorAll("[data-i]").forEach(e=>e.textContent=T[l][e.dataset.i]);document.getElementById("newsTitle").placeholder=T[l].title;document.getElementById("newsText").placeholder=T[l].text;render();renderNews();}
+document.getElementById("langBtn").onclick=()=>setLang(lang==="hu"?"en":"hu");
+document.getElementById("search").addEventListener("input",render);document.getElementById("refresh").onclick=refresh;
+let role="";document.getElementById("enter").onclick=()=>{role=document.getElementById("role").value;const m=document.getElementById("message");
+if(!role){m.textContent=T[lang].chooseMsg;m.style.color="red";return;}m.textContent="";document.getElementById("manager").classList.remove("hidden");
+document.getElementById("welcome").textContent=role;document.getElementById("permissions").textContent=role==="Branch Manager"?T[lang].full:T[lang].view;
+document.getElementById("newsEditor").classList.toggle("hidden",role!=="Branch Manager");renderNews();};
+document.getElementById("logout").onclick=()=>{role="";document.getElementById("manager").classList.add("hidden");document.getElementById("newsEditor").classList.add("hidden");renderNews();};
+function getNews(){try{return JSON.parse(localStorage.getItem("stockTunelNews")||"[]");}catch(e){return[];}}
+function saveNews(n){localStorage.setItem("stockTunelNews",JSON.stringify(n));}
+function renderNews(){const list=document.getElementById("newsList");list.innerHTML="";const news=getNews();
+if(!news.length){const p=document.createElement("p");p.textContent=T[lang].noNews;list.appendChild(p);return;}
+news.forEach((n,i)=>{const d=document.createElement("div");d.className="card";const h=document.createElement("h3");h.textContent=n.title;const p=document.createElement("p");p.textContent=n.text;d.append(h,p);
+if(n.image){const img=document.createElement("img");img.className="news";img.src=n.image;d.appendChild(img);}
+if(role==="Branch Manager"){const b=document.createElement("button");b.textContent=T[lang].del;b.onclick=()=>{const all=getNews();all.splice(i,1);saveNews(all);renderNews();};d.appendChild(b);}list.appendChild(d);});}
+document.getElementById("publish").onclick=()=>{const title=document.getElementById("newsTitle").value.trim(),text=document.getElementById("newsText").value.trim();
+if(!title||!text)return;const file=document.getElementById("newsImage").files[0];const done=image=>{const n=getNews();n.unshift({title,text,image});saveNews(n);renderNews();
+document.getElementById("newsTitle").value="";document.getElementById("newsText").value="";document.getElementById("newsImage").value="";};
+if(file){const r=new FileReader();r.onload=()=>done(r.result);r.readAsDataURL(file);}else done("");};
+setLang("hu");refresh();
+</script></body></html>
