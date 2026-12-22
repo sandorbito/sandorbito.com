@@ -43,11 +43,11 @@ function draw(cv,h){const x=cv.getContext("2d");if(!h||h.length<2)h=[h?.[0]||0,h
 x.strokeStyle="#36577f";x.lineWidth=2;x.beginPath();h.forEach((v,i)=>{const px=i/(h.length-1)*254+3,py=38-(v-min)/r*34;i?x.lineTo(px,py):x.moveTo(px,py);});x.stroke();}
 async function refresh(){document.getElementById("updated").textContent="…";
 try{const r=await fetch("https://open.er-api.com/v6/latest/EUR");const j=await r.json();
-[["EURHUF","HUF"],["EURUSD","USD"],["EURJPY","JPY"],["EURGBP","GBP"]].forEach(([id,k])=>{const a=data.find(x=>x.id===id);if(j.rates?.[k]){a.change=(j.rates[k]/a.price-1)*100;a.price=j.rates[k];a.history=[...a.history.slice(-20),a.price];a.live=true;}});}catch(e){}
+[["EURHUF","HUF"],["EURUSD","USD"],["EURJPY","JPY"],["EURGBP","GBP"]].forEach(([id,k])=>{const a=data.find(x=>x.id===id);if(j.rates?.[k]){a.change=(j.rates[k]/a.price-1)*100;a.price=j.rates[k];a.history=[...a.history.slice(-20),a.price];a.live=true;}});render();}catch(e){}
 try{const r=await fetch("https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=usd&include_24hr_change=true");const j=await r.json();const a=data.find(x=>x.id==="BTC");
-if(j.bitcoin?.usd){a.price=j.bitcoin.usd;a.change=j.bitcoin.usd_24h_change??null;a.history=[...a.history.slice(-20),a.price];a.live=true;}}catch(e){}
-for(const a of data.filter(x=>x.stooq)){try{const u="https://stooq.com/q/l/?s="+encodeURIComponent(a.stooq)+"&f=sd2t2ohlcv&h&e=csv";const r=await fetch("https://api.allorigins.win/raw?url="+encodeURIComponent(u));const t=await r.text();const lines=t.trim().split(/\n/);const cols=lines[1]?.split(",");const open=parseFloat(cols?.[3]),close=parseFloat(cols?.[6]);
-if(close>0){a.price=close;a.change=open>0?(close/open-1)*100:null;a.history=[...a.history.slice(-20),close];a.live=true;}}catch(e){}}
+if(j.bitcoin?.usd){a.price=j.bitcoin.usd;a.change=j.bitcoin.usd_24h_change??null;a.history=[...a.history.slice(-20),a.price];a.live=true;}render();}catch(e){}
+for(const a of data.filter(x=>x.stooq)){try{const u="https://stooq.com/q/l/?s="+encodeURIComponent(a.stooq)+"&f=sd2t2ohlcv&h&e=csv";const r=await fetch(u);const t=await r.text();const lines=t.trim().split(/\n/);const cols=lines[1]?.split(",");const open=parseFloat(cols?.[3]),close=parseFloat(cols?.[6]);
+if(close>0){a.price=close;a.change=open>0?(close/open-1)*100:null;a.history=[...a.history.slice(-20),close];a.live=true;}render();}catch(e){}}
 document.getElementById("updated").textContent=T[lang].updated+": "+new Date().toLocaleTimeString(lang==="hu"?"hu-HU":"en-US");render();}
 function setLang(l){lang=l;document.documentElement.lang=l;document.getElementById("langBtn").textContent=l==="hu"?"EN":"HU";
 document.querySelectorAll("[data-i]").forEach(e=>e.textContent=T[l][e.dataset.i]);document.getElementById("newsTitle").placeholder=T[l].title;document.getElementById("newsText").placeholder=T[l].text;render();renderNews();}
